@@ -215,11 +215,20 @@ public class VatFluidTankBehaviour extends GeniusFluidTankBehaviour {
                 amountScale = ((double) getLiquidHandler().getSpace() - 1d) / (double) phases.liquidVolume();
             }
 
-            int liquidFillAmount = (int) (phases.liquidVolume() * amountScale + 0.5d);
-
             // Add liquid - GeniusFluidTank's fill handles existing-Mixture merging.
-            if (liquidFillAmount > 0) {
-                getLiquidHandler().fill(MixtureFluid.of(liquidFillAmount, phases.liquidMixture(), ""), action);
+            // Tanks hold whole mB, but the condensed volume is fractional. Previously it was
+            // rounded and anything under 0.5 mB was dropped, while separatePhases() had already
+            // removed those moles from the gas phase - so slowly condensing gas (steam into a cold
+            // Vat, refinery gas into a cooled Vat) was voided every write-back. Round to at least
+            // 1 mB and rescale so the number of moles put into the tank is unchanged.
+            LegacyMixture liquidMixture = phases.liquidMixture();
+            double exactLiquidVolume = phases.liquidVolume() * amountScale;
+            if (!liquidMixture.isEmpty() && exactLiquidVolume > 0d) {
+                int liquidFillAmount = (int) Math.min(getLiquidHandler().getSpace(), Math.max(1L, Math.round(exactLiquidVolume)));
+                if (liquidFillAmount > 0) {
+                    liquidMixture.scale((float) (liquidFillAmount / exactLiquidVolume));
+                    getLiquidHandler().fill(MixtureFluid.of(liquidFillAmount, liquidMixture, ""), action);
+                }
             }
 
             // Add gas
