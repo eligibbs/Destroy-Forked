@@ -422,7 +422,10 @@ public class VatControllerBlockEntity extends SmartBlockEntity implements IHaveL
             for (petrolpark.mc.destroy.chemistry.legacy.LegacySpecies m : cachedMixture.getContents(false)) {
                 Float oldState = statesBeforeHeat.get(m);
                 float newState = cachedMixture.getState(m);
-                if (oldState == null || Math.abs(oldState - newState) > 1e-3f) {
+                // Any real boil/condense must be written back. A 1e-3 per-tick threshold let slow
+                // condensation live only in cachedMixture, where the next tank-driven rebuild
+                // (pump fill, drain, vent) discarded it.
+                if (oldState == null || Math.abs(oldState - newState) > 1e-6f) {
                     phaseStateChanged = true;
                     break;
                 }
